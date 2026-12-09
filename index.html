@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026花蓮購物節－全民登錄加碼獎線上兌獎表單產製系統</title>
+  <!-- Tailwind CSS（僅用於操作介面） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js 用於前端將上傳的 PDF 自動轉為高清圖片嵌入（純瀏覽器記憶體處理，不上傳伺服器） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+
+    body {
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', '微軟正黑體', sans-serif;
+      background-color: #f3f4f6;
+      color: #1f2937;
+    }
+
+    /* =====================================================================
+       原版底圖精準套印系統（210mm x 297mm A4 滿版比例座標）
+       ===================================================================== */
+    #print-area {
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', '微軟正黑體', sans-serif;
+      color: #000000;
+    }
+
+    .a4-page {
+      width: 210mm;
+      height: 297mm;
+      margin: 0 auto 24px auto;
+      background: #ffffff;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+      position: relative;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    .a4-bg-img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* 套印文字通用樣式（加上白底遮蓋原底圖黃色底線標記，使列印乾淨清晰） */
+    .overlay-text {
+      position: absolute;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      color: #000000;
+      font-weight: 700;
+      line-height: 1.15;
+      overflow: hidden;
+      white-space: nowrap;
+      box-sizing: border-box;
+      background-color: #ffffff;
+      border-bottom: 1px solid #000000;
+    }
+
+    .overlay-text.no-border {
+      border-bottom: none;
+      background-color: transparent;
+    }
+
+    .overlay-text.table-cell {
+      border-bottom: none;
+      background-color: transparent;
+    }
+
+    .overlay-center {
+      justify-content: center;
+      text-align: center;
+    }
+
+    .overlay-left {
+      justify-content: flex-start;
+      text-align: left;
+      padding-left: 4px;
+    }
+
+    /* 套印圖片框線通用樣式（有上傳圖檔時以白底遮蓋原底圖提示文字） */
+    .overlay-img-slot {
+      position: absolute;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding: 4px;
+    }
+
+    .overlay-img-slot.has-image {
+      background-color: #ffffff;
+    }
+
+    .overlay-img-slot img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    /* 列印 / 儲存 PDF 專用樣式 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+        width: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .a4-page {
+        width: 210mm !important;
+        height: 297mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .a4-page.hidden-print {
+        display: none !important;
+      }
+      .a4-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列（列印時自動隱藏） -->
+  <header class="no-print bg-[#FF6200] text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="bg-amber-400 text-[#7A2E00] font-bold px-2.5 py-1 rounded text-sm">2026 花蓮購物節</div>
+        <h1 class="text-lg md:text-xl font-bold tracking-wide">全民登錄加碼獎－線上兌獎表單產製系統</h1>
+      </div>
+      <div class="flex items-center gap-3 text-xs md:text-sm">
+        <span class="bg-[#B84700]/90 border border-[#FFA366] px-3 py-1 rounded-full flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+          無留存隱私模式：重整網頁即清除所有圖檔
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主操作介面（列印時自動隱藏） -->
+  <main class="no-print max-w-4xl mx-auto px-4 py-8">
+
+    <!-- 進度指示條 -->
+    <div id="stepper" class="mb-8 flex items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-gray-200 text-xs md:text-sm">
+      <div id="step-ind-1" class="flex items-center gap-2 font-bold text-[#FF6200]">
+        <span class="w-6 h-6 rounded-full bg-[#FF6200] text-white flex items-center justify-center">1</span>
+        <span>中獎身分與年齡檢核</span>
+      </div>
+      <div class="h-px bg-gray-300 flex-1 mx-2"></div>
+      <div id="step-ind-2" class="flex items-center gap-2 text-gray-400">
+        <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center">2</span>
+        <span>核對中獎與消費憑證資訊</span>
+      </div>
+      <div class="h-px bg-gray-300 flex-1 mx-2"></div>
+      <div id="step-ind-3" class="flex items-center gap-2 text-gray-400">
+        <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center">3</span>
+        <span>準備文件 / 上傳產製 PDF</span>
+      </div>
+    </div>
+
+    <!-- ==================== STEP 1：身分驗證與年齡檢核 ==================== -->
+    <section id="view-step1" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+      <div class="border-b border-gray-100 pb-4 mb-6">
+        <h2 class="text-xl font-bold text-gray-800">步驟一：中獎者身分驗證與年齡檢核</h2>
+        <p class="text-sm text-gray-500 mt-1">請輸入登錄活動之「手機號碼」、「身分證字號末五碼」及「出生年月日」以進入兌獎系統。</p>
+      </div>
+
+      <form id="auth-form" class="space-y-5 max-w-md mx-auto">
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1.5">註冊登錄手機號碼（10碼）<span class="text-red-500">*</span></label>
+          <input type="tel" id="input-phone" maxlength="10" placeholder="例如：0912345678" required
+            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#FF6200] focus:border-[#FF6200] text-lg tracking-widest font-mono" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1.5">身分證字號末五碼 <span class="text-red-500">*</span></label>
+          <input type="text" id="input-id-last5" maxlength="5" placeholder="請輸入身分證/居留證末五碼" required
+            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#FF6200] focus:border-[#FF6200] text-lg tracking-widest font-mono uppercase" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1.5">中獎者出生年月日（系統自動檢核是否滿18歲）<span class="text-red-500">*</span></label>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="birth-roc-year" required class="px-3 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#FF6200] bg-white font-bold text-sm"></select>
+            <select id="birth-month" required class="px-3 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#FF6200] bg-white font-bold text-sm"></select>
+            <select id="birth-day" required class="px-3 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#FF6200] bg-white font-bold text-sm"></select>
+          </div>
+          <p id="age-preview-hint" class="text-xs text-gray-500 mt-1.5"></p>
+        </div>
+
+        <div id="auth-error-box" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm"></div>
+
+        <button type="submit" id="btn-verify"
+          class="w-full bg-[#FF6200] hover:bg-[#D95300] text-white font-bold py-3.5 px-6 rounded-xl shadow transition flex items-center justify-center gap-2 text-base">
+          <span>驗證並進入兌獎系統</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-gray-100 text-center text-xs text-gray-500">
+        如有任何問題，請聯繫專案辦公室：LINE 搜尋 ID <strong>@HLGO</strong> ｜ 聯絡電話：<strong>0930-309-672</strong>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 2：檢視中獎與消費憑證資料 ==================== -->
+    <section id="view-step2" class="hidden bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-6">
+        <div>
+          <h2 class="text-xl font-bold text-gray-800">步驟二：核對中獎資訊與消費憑證</h2>
+          <p class="text-sm text-gray-500 mt-1">請確認以下系統帶入之中獎資料是否正確，並依登錄憑證資訊準備證明截圖。</p>
+        </div>
+        <button type="button" onclick="resetToStep1()" class="text-xs text-gray-500 hover:text-gray-800 underline">重新驗證身分</button>
+      </div>
+
+      <!-- 若同一人有多筆中獎紀錄，顯示選擇器 -->
+      <div id="multi-record-selector" class="hidden mb-6 bg-amber-50 border border-amber-300 p-4 rounded-xl">
+        <label class="block text-sm font-bold text-amber-900 mb-2">系統偵測到您有多筆加碼中獎紀錄，請選擇本次欲辦理兌獎之期數：</label>
+        <select id="select-record-index" onchange="onSelectRecordChange()" class="w-full bg-white border border-amber-400 rounded-lg px-3 py-2 text-sm font-bold"></select>
+      </div>
+
+      <!-- 唯讀資料確認卡片 -->
+      <div class="bg-[#FF6200]/5 border border-[#FF6200]/20 rounded-xl p-5 mb-8">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="font-bold text-[#B84700] text-base">中獎獎項與登錄憑證資訊</h3>
+          <span id="badge-age-status" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FF6200] text-white"></span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm bg-white p-4 rounded-lg border border-[#FF6200]/15">
+          <div>
+            <span class="text-gray-500 block text-xs">中獎期數</span>
+            <span id="disp-period" class="font-bold text-base text-gray-900">-</span>
+          </div>
+          <div>
+            <span class="text-gray-500 block text-xs">中獎獎次 / 獎金金額</span>
+            <span id="disp-prize" class="font-bold text-base text-[#FF6200]">-</span>
+          </div>
+          <div>
+            <span class="text-gray-500 block text-xs">中獎序號</span>
+            <span id="disp-serial-no" class="font-bold text-base font-mono text-gray-900">-</span>
+          </div>
+          <div>
+            <span class="text-gray-500 block text-xs">中獎者姓名（須與存摺戶名一致）</span>
+            <span id="disp-winner-name" class="font-bold text-base text-gray-900">-</span>
+          </div>
+          <div>
+            <span class="text-gray-500 block text-xs">登錄手機號碼</span>
+            <span id="disp-phone" class="font-bold text-base font-mono text-gray-900">-</span>
+          </div>
+          <div>
+            <span class="text-gray-500 block text-xs">出生年月日（民國）</span>
+            <span id="disp-birth-roc" class="font-bold text-base text-gray-900">-</span>
+          </div>
+          <div class="md:col-span-3 bg-amber-50 border border-amber-200 rounded-lg p-3 flex flex-wrap gap-6">
+            <div>
+              <span class="text-amber-800 block text-xs font-bold">登錄方式</span>
+              <span id="disp-reg-method" class="font-bold text-base text-gray-900">-</span>
+            </div>
+            <div>
+              <span class="text-amber-800 block text-xs font-bold">發票號碼或憑證資訊（請檢附此筆證明）</span>
+              <span id="disp-voucher-info" class="font-mono font-bold text-lg text-red-600 tracking-wider">-</span>
+            </div>
+            <div>
+              <span class="text-amber-800 block text-xs font-bold">消費日期</span>
+              <span id="disp-purchase-date" class="font-mono font-bold text-base text-gray-900">-</span>
+            </div>
+          </div>
+        </div>
+        <p class="text-xs text-gray-500 mt-2">※ 若以上系統帶入之基本資料有誤，請先聯繫專案辦公室（LINE: @HLGO）協助更正。</p>
+      </div>
+
+      <!-- 雙路徑分流選擇 -->
+      <div class="border-t border-gray-200 pt-6">
+        <p class="text-center font-bold text-gray-800 mb-4">確認資料無誤後，請選擇您的操作路徑：</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 路徑 A -->
+          <button type="button" onclick="goToPathA()"
+            class="group text-left bg-white hover:bg-amber-50 border-2 border-amber-400 rounded-2xl p-5 transition shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded">路徑 A</span>
+                <span class="text-amber-700 text-xs font-bold group-hover:translate-x-1 transition">查看準備清單 &rarr;</span>
+              </div>
+              <h4 class="text-lg font-bold text-gray-900 mb-1">準備上傳資料</h4>
+              <p class="text-xs text-gray-600 leading-relaxed">尚未準備好購買證明截圖、身分證正反面或存摺封面照片？點此查看完整應備文件與截圖說明。</p>
+            </div>
+          </button>
+
+          <!-- 路徑 B -->
+          <button type="button" onclick="goToPathB()"
+            class="group text-left bg-[#FF6200] hover:bg-[#D95300] text-white rounded-2xl p-5 transition shadow-md flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="bg-white text-[#FF6200] text-xs font-bold px-2.5 py-1 rounded">路徑 B</span>
+                <span class="text-orange-100 text-xs font-bold group-hover:translate-x-1 transition">直接開始填表 &rarr;</span>
+              </div>
+              <h4 class="text-lg font-bold mb-1">上傳產製表單</h4>
+              <p class="text-xs text-orange-50 leading-relaxed">已備妥證明圖片或 PDF？點此直接上傳檔案、填寫個人資料與匯款帳戶，一鍵自動套印產生正式兌獎 PDF。</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 3-A：路徑 A「準備上傳資料」 ==================== -->
+    <section id="view-pathA" class="hidden bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-6">
+        <div>
+          <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded">路徑 A：文件準備指南</span>
+          <h2 class="text-xl font-bold text-gray-800 mt-1">請先準備以下證明檔案（支援 JPG、PNG 或 PDF 格式）</h2>
+        </div>
+        <button type="button" onclick="showView('view-step2')" class="text-sm text-gray-600 hover:text-gray-900 font-bold">&larr; 返回上一步</button>
+      </div>
+
+      <div class="space-y-6">
+        <!-- 1. 購買證明憑證 -->
+        <div class="border border-gray-200 rounded-xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="text-lg font-bold text-[#FF6200]">1. 購買證明憑證（JPG、PNG 或 PDF）</h3>
+            <a href="https://www.einvoice.nat.gov.tw" target="_blank" rel="noopener"
+              class="bg-[#FF6200] hover:bg-[#D95300] text-white text-xs font-bold px-3.5 py-2 rounded-lg inline-flex items-center gap-1">
+              <span>前往財政部電子發票整合服務平台</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm mb-2">
+            您的登錄方式為：<strong class="text-gray-900 pathA-reg-method"></strong> ｜ 憑證資訊：<strong class="font-mono text-red-600 text-base pathA-voucher"></strong>（消費日期：<strong class="font-mono pathA-date"></strong>）
+          </div>
+          <ul class="text-sm text-gray-600 list-disc pl-5 space-y-1">
+            <li><strong>雲端發票登錄者</strong>：請於手機載具 APP（如統一發票兌獎 APP）或財政部平台截圖載具消費明細，須清晰顯示<strong>發票號碼、消費日期及消費金額</strong>。</li>
+            <li><strong>紙本發票登錄者</strong>：請清晰拍攝或掃描中獎登錄之<strong>電子發票證明聯或傳統發票影本</strong>。</li>
+            <li><strong>其他方式登錄者</strong>：請上傳登錄時所拍攝之<strong>特約店家消費收據/明細照片</strong>，須清晰可辨識店家名稱、日期與金額。</li>
+          </ul>
+          <!-- 三種購買證明憑證示範圖例區（方案 3：自動對應頁籤切換 ＋ 大圖呈現 ＋ 點擊全螢幕放大） -->
+          <div class="mt-4 bg-gray-50 p-4 rounded-xl border border-gray-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <p class="text-xs font-bold text-gray-700">操作示意圖（系統已自動為您切換至對應登錄方式，亦可點選下方頁籤查看其他類型）：</p>
+            </div>
+            <!-- 頁籤按鈕列 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4" role="tablist">
+              <button type="button" id="tab-btn-cloud" onclick="switchGuideTab('cloud')"
+                class="guide-tab-btn px-3 py-2.5 rounded-xl text-sm font-bold border-2 transition flex items-center justify-center gap-1.5 bg-white text-gray-600 border-gray-200 hover:border-[#FF6200]/50">
+                <span>雲端發票（APP 截圖）</span>
+                <span id="tab-badge-cloud" class="hidden text-[10px] bg-amber-400 text-[#7A2E00] px-1.5 py-0.5 rounded font-extrabold">您的方式</span>
+              </button>
+              <button type="button" id="tab-btn-paper" onclick="switchGuideTab('paper')"
+                class="guide-tab-btn px-3 py-2.5 rounded-xl text-sm font-bold border-2 transition flex items-center justify-center gap-1.5 bg-white text-gray-600 border-gray-200 hover:border-[#FF6200]/50">
+                <span>紙本發票（電子/傳統）</span>
+                <span id="tab-badge-paper" class="hidden text-[10px] bg-amber-400 text-[#7A2E00] px-1.5 py-0.5 rounded font-extrabold">您的方式</span>
+              </button>
+              <button type="button" id="tab-btn-other" onclick="switchGuideTab('other')"
+                class="guide-tab-btn px-3 py-2.5 rounded-xl text-sm font-bold border-2 transition flex items-center justify-center gap-1.5 bg-white text-gray-600 border-gray-200 hover:border-[#FF6200]/50">
+                <span>其他憑證（收據/合照）</span>
+                <span id="tab-badge-other" class="hidden text-[10px] bg-amber-400 text-[#7A2E00] px-1.5 py-0.5 rounded font-extrabold">您的方式</span>
+              </button>
+            </div>
+
+            <!-- 單欄大圖顯示區（點擊可全螢幕放大） -->
+            <div class="bg-white p-3 sm:p-4 rounded-xl border border-gray-200 max-w-2xl mx-auto">
+              <div class="relative group cursor-zoom-in aspect-[4/3] w-full bg-gray-50 rounded-lg overflow-hidden border border-gray-200 flex items-center justify-center"
+                onclick="openImageLightbox(document.getElementById('active-guide-img').src, document.getElementById('active-guide-caption').textContent)">
+                <img id="active-guide-img" src="guide_cloud_invoice.jpg" alt="購買證明憑證說明示意圖" class="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.01]" />
+                <div class="absolute bottom-2.5 right-2.5 bg-black/70 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow flex items-center gap-1.5 pointer-events-none">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
+                  <span>點擊圖片放大檢視</span>
+                </div>
+              </div>
+              <p id="active-guide-caption" class="text-xs sm:text-sm text-gray-700 font-bold mt-2.5 text-center">雲端發票：請於財政部「統一發票兌獎 APP」截圖完整發票明細（須包含發票號碼、消費日期、合計金額）</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 中獎者身分證正反面 -->
+        <div class="border border-gray-200 rounded-xl p-5">
+          <h3 class="text-lg font-bold text-[#FF6200] mb-2">2. 中獎者身分證正面、反面影本（JPG、PNG 或 PDF）</h3>
+          <p class="text-sm text-gray-600 mb-3">請分別拍攝或掃描中獎者本人之<strong>國民身分證正面與反面</strong>（外籍人士請準備居留證或護照影本），影像須清晰可辨識姓名、出生年月日、身分證字號及戶籍地址。</p>
+          <div class="bg-gray-50 p-3 rounded-lg border border-gray-200">
+            <p class="text-xs font-bold text-gray-700 mb-1.5">身分證正反面拍攝示意圖：</p>
+            <div class="relative group cursor-zoom-in" onclick="openImageLightbox('IDcard.jpg', '中獎者身分證正反面拍攝示意圖')">
+              <img src="IDcard.jpg" alt="身分證正反面拍攝示意圖" class="max-h-72 w-full object-contain bg-white rounded border border-gray-200" />
+              <span class="absolute bottom-2 right-2 bg-black/65 text-white text-xs font-bold px-2.5 py-1 rounded-full pointer-events-none">🔍 點擊放大</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 匯款帳戶存摺封面 -->
+        <div class="border border-gray-200 rounded-xl p-5">
+          <h3 class="text-lg font-bold text-[#FF6200] mb-2">3. 匯款帳戶存摺封面影本（JPG、PNG 或 PDF）</h3>
+          <p class="text-sm text-gray-600 mb-3">請拍攝或掃描<strong>中獎者本人</strong>之金融機構/郵局存摺封面（數位帳戶請下載網路銀行封面證明），須清晰顯示<strong>金融機構名稱、分行名稱、戶名及帳號</strong>。</p>
+          <div class="bg-gray-50 p-3 rounded-lg border border-gray-200">
+            <p class="text-xs font-bold text-gray-700 mb-1.5">存摺封面拍攝示意圖：</p>
+            <div class="relative group cursor-zoom-in" onclick="openImageLightbox('passbook.jpg', '匯款帳戶存摺封面拍攝示意圖')">
+              <img src="passbook.jpg" alt="存摺封面拍攝示意圖" class="max-h-72 w-full object-contain bg-white rounded border border-gray-200" />
+              <span class="absolute bottom-2 right-2 bg-black/65 text-white text-xs font-bold px-2.5 py-1 rounded-full pointer-events-none">🔍 點擊放大</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 未滿18歲加附文件（僅未滿18歲顯示） -->
+        <div id="pathA-minor-guide" class="hidden border-2 border-amber-400 bg-amber-50/40 rounded-xl p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded">未滿 18 歲必備</span>
+            <h3 class="text-lg font-bold text-gray-900">4. 法定代理人身分證正反面 ＋ 戶籍謄本/戶口名簿影本</h3>
+          </div>
+          <p class="text-sm text-gray-700 leading-relaxed">
+            依領獎規定，中獎者未滿 18 歲須由法定代理人/監護人簽署同意書，請先準備<strong>法定代理人身分證正面與反面圖檔</strong>上傳至表單；此外，列印出紙本後，請一併檢附<strong>戶口名簿或戶籍謄本影本</strong>（須能證明法定代理人與中獎者之關係）。
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6 border-t border-gray-200 text-center">
+        <button type="button" onclick="goToPathB()"
+          class="bg-[#FF6200] hover:bg-[#D95300] text-white font-bold py-3.5 px-8 rounded-xl shadow-md text-base inline-flex items-center gap-2">
+          <span>資料已準備完成，前往【路徑 B：上傳產製表單】</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 3-B：路徑 B「上傳產製表單」 ==================== -->
+    <section id="view-pathB" class="hidden bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-6">
+        <div>
+          <span class="bg-[#FF6200]/10 text-[#FF6200] text-xs font-bold px-2.5 py-1 rounded">路徑 B：上傳檔案與自動套印</span>
+          <h2 class="text-xl font-bold text-gray-800 mt-1">填寫領獎資料並上傳證明文件</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="goToPathA()" class="text-xs text-amber-700 hover:underline font-bold">查看準備說明</button>
+          <span class="text-gray-300">|</span>
+          <button type="button" onclick="showView('view-step2')" class="text-xs text-gray-600 hover:text-gray-900 font-bold">&larr; 返回資料確認</button>
+        </div>
+      </div>
+
+      <!-- 一、圖片 / PDF 上傳區 -->
+      <div class="mb-8">
+        <h3 class="font-bold text-gray-800 text-base mb-1">一、上傳證明文件（支援 JPG、PNG 或 PDF，自動嵌入原版表格）</h3>
+        <p class="text-xs text-gray-500 mb-4">※ 所有檔案僅於您的瀏覽器端即時轉換排版，絕不留存於任何伺服器，重新整理網頁即自動銷毀。</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 上傳 1：購買證明憑證 -->
+          <div class="border border-gray-300 rounded-xl p-4 bg-gray-50">
+            <label class="block text-sm font-bold text-gray-800 mb-1">1. 購買證明憑證（發票截圖或收據照片）<span class="text-red-500">*</span></label>
+            <p class="text-xs text-gray-500 mb-2">憑證：<span class="font-mono font-bold text-red-600 pathB-voucher"></span>（對應「必要檢附-附件3」）</p>
+            <input type="file" accept="image/jpeg,image/png,application/pdf" onchange="handleFileUpload(this, 'voucher')"
+              class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#FF6200] file:text-white hover:file:bg-[#D95300] cursor-pointer" />
+            <div id="status-voucher" class="mt-2 text-xs text-emerald-700 font-bold hidden"></div>
+          </div>
+
+          <!-- 上傳 2：匯款帳戶存摺封面 -->
+          <div class="border border-gray-300 rounded-xl p-4 bg-gray-50">
+            <label class="block text-sm font-bold text-gray-800 mb-1">2. 匯款帳戶存摺封面影本 <span class="text-red-500">*</span></label>
+            <p class="text-xs text-gray-500 mb-2">須清晰顯示銀行、分行、戶名及帳號（對應「領據第2頁」）</p>
+            <input type="file" accept="image/jpeg,image/png,application/pdf" onchange="handleFileUpload(this, 'bankbook')"
+              class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#FF6200] file:text-white hover:file:bg-[#D95300] cursor-pointer" />
+            <div id="status-bankbook" class="mt-2 text-xs text-emerald-700 font-bold hidden"></div>
+          </div>
+
+          <!-- 上傳 3：中獎者身分證正面 -->
+          <div class="border border-gray-300 rounded-xl p-4 bg-gray-50">
+            <label class="block text-sm font-bold text-gray-800 mb-1">3. 中獎者身分證【正面】影本 <span class="text-red-500">*</span></label>
+            <p class="text-xs text-gray-500 mb-2">對應「領據第1頁」左側證件框</p>
+            <input type="file" accept="image/jpeg,image/png,application/pdf" onchange="handleFileUpload(this, 'idFront')"
+              class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#FF6200] file:text-white hover:file:bg-[#D95300] cursor-pointer" />
+            <div id="status-idFront" class="mt-2 text-xs text-emerald-700 font-bold hidden"></div>
+          </div>
+
+          <!-- 上傳 4：中獎者身分證反面 -->
+          <div class="border border-gray-300 rounded-xl p-4 bg-gray-50">
+            <label class="block text-sm font-bold text-gray-800 mb-1">4. 中獎者身分證【反面】影本 <span class="text-red-500">*</span></label>
+            <p class="text-xs text-gray-500 mb-2">對應「領據第1頁」右側證件框</p>
+            <input type="file" accept="image/jpeg,image/png,application/pdf" onchange="handleFileUpload(this, 'idBack')"
+              class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#FF6200] file:text-white hover:file:bg-[#D95300] cursor-pointer" />
+            <div id="status-idBack" class="mt-2 text-xs text-emerald-700 font-bold hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 二、填寫中獎者身分證與地址資訊 -->
+      <div class="bg-gray-50 border border-gray-200 rounded-xl p-5 mb-6">
+        <h3 class="font-bold text-gray-800 text-base mb-4">二、填寫中獎者身分證字號與地址</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">身分證統一編號（外籍人士填護照/居留證號）<span class="text-red-500">*</span></label>
+            <input type="text" id="input-full-id" maxlength="12" placeholder="例如：U123456789"
+              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FF6200] uppercase font-mono" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">填表日期（自動帶入今日）</label>
+            <input type="text" id="disp-today-roc" readonly
+              class="w-full px-3.5 py-2.5 bg-gray-100 border border-gray-300 rounded-lg text-gray-700 font-bold" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-bold text-gray-700 mb-1">戶籍地址（外籍人士請填居留地址或通訊地址）<span class="text-red-500">*</span></label>
+            <input type="text" id="input-reg-address" oninput="syncContactAddressIfChecked()" placeholder="請輸入完整戶籍地址（含縣市鄉鎮市區路街巷弄號樓）"
+              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FF6200]" />
+          </div>
+          <div class="md:col-span-2">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-sm font-bold text-gray-700">聯絡地址 <span class="text-red-500">*</span></label>
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF6200] cursor-pointer">
+                <input type="checkbox" id="chk-same-address" onchange="toggleSameAddress()" class="rounded text-[#FF6200] focus:ring-[#FF6200]" />
+                <span>同戶籍地址</span>
+              </label>
+            </div>
+            <input type="text" id="input-contact-address" placeholder="若與戶籍地址不同，請在此輸入聯絡地址"
+              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FF6200]" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 三、獎勵金撥款帳戶資訊填寫區 -->
+      <div class="bg-gray-50 border border-gray-200 rounded-xl p-5 mb-6">
+        <h3 class="font-bold text-gray-800 text-base mb-1">三、填寫獎勵金撥款帳戶資訊</h3>
+        <p class="text-xs text-gray-500 mb-4">須為中獎者本人金融機構或郵局帳戶，戶名須與中獎者姓名一致</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">匯款金融機構及分行名稱 <span class="text-red-500">*</span></label>
+            <input type="text" id="input-bank-name" placeholder="例如：臺灣銀行 花蓮分行"
+              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FF6200]" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">金融機構總行與分行代碼（共7碼） <span class="text-red-500">*</span></label>
+            <input type="text" id="input-bank-code" maxlength="10" placeholder="例如：004-0181"
+              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FF6200] font-mono" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">戶名（自動帶入中獎者姓名，須與存摺一致） <span class="text-red-500">*</span></label>
+            <input type="text" id="input-account-name" placeholder="請輸入存摺戶名"
+              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FF6200]" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">匯款帳號 <span class="text-red-500">*</span></label>
+            <input type="text" id="input-account-no" placeholder="請輸入完整匯款帳號"
+              class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FF6200] font-mono" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 四、【未滿 18 歲自動展開】法定代理人/監護人同意書填寫區 -->
+      <div id="minor-guardian-section" class="hidden bg-amber-50/70 border-2 border-amber-400 rounded-xl p-5 mb-8">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="bg-amber-500 text-white text-xs font-bold px-2.5 py-0.5 rounded">未滿 18 歲必填</span>
+          <h3 class="font-bold text-gray-900 text-base">四、法定代理人／監護人同意書資料與證件上傳</h3>
+        </div>
+        <p class="text-xs text-amber-900 mb-4">系統偵測中獎者未滿 18 歲，請填寫法定代理人/監護人資料並上傳身分證正反面（系統將自動產出第 6 頁同意書）。</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">法定代理人／監護人姓名 <span class="text-red-500">*</span></label>
+            <input type="text" id="input-guardian-name" placeholder="請輸入法定代理人姓名"
+              class="w-full px-3.5 py-2.5 bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">法定代理人身分證字號 <span class="text-red-500">*</span></label>
+            <input type="text" id="input-guardian-id" maxlength="12" placeholder="例如：U123456789"
+              class="w-full px-3.5 py-2.5 bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 uppercase font-mono" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">法定代理人出生年月日（民國）<span class="text-red-500">*</span></label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <select id="guardian-roc-year" class="px-2 py-2.5 bg-white border border-amber-300 rounded-lg text-sm font-bold"></select>
+              <select id="guardian-month" class="px-2 py-2.5 bg-white border border-amber-300 rounded-lg text-sm font-bold"></select>
+              <select id="guardian-day" class="px-2 py-2.5 bg-white border border-amber-300 rounded-lg text-sm font-bold"></select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-sm font-bold text-gray-700 mb-1">與中獎者之關係 <span class="text-red-500">*</span></label>
+              <input type="text" id="input-guardian-rel" placeholder="如：父子、母女"
+                class="w-full px-3 py-2.5 bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-gray-700 mb-1">法定代理人電話 <span class="text-red-500">*</span></label>
+              <input type="tel" id="input-guardian-phone" placeholder="09xxxxxxxx"
+                class="w-full px-3 py-2.5 bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-mono" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-amber-300">
+          <div class="border border-amber-300 rounded-xl p-3.5 bg-white">
+            <label class="block text-sm font-bold text-gray-800 mb-1">法定代理人身分證【正面】影本 <span class="text-red-500">*</span></label>
+            <input type="file" accept="image/jpeg,image/png,application/pdf" onchange="handleFileUpload(this, 'guardianFront')"
+              class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 cursor-pointer" />
+            <div id="status-guardianFront" class="mt-2 text-xs text-emerald-700 font-bold hidden"></div>
+          </div>
+          <div class="border border-amber-300 rounded-xl p-3.5 bg-white">
+            <label class="block text-sm font-bold text-gray-800 mb-1">法定代理人身分證【反面】影本 <span class="text-red-500">*</span></label>
+            <input type="file" accept="image/jpeg,image/png,application/pdf" onchange="handleFileUpload(this, 'guardianBack')"
+              class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 cursor-pointer" />
+            <div id="status-guardianBack" class="mt-2 text-xs text-emerald-700 font-bold hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 產生兌獎 PDF 按鈕 -->
+      <div class="bg-[#FF6200] text-white rounded-2xl p-6 text-center shadow-lg">
+        <p class="text-sm text-orange-50 mb-3">系統將自動帶入中獎資訊、大寫獎金、今日日期與上傳圖檔，並以原版格式產出 A4 兌獎文件。</p>
+        <button type="button" onclick="generateOfficialPDF()"
+          class="bg-amber-400 hover:bg-amber-300 text-[#7A2E00] font-extrabold py-4 px-10 rounded-xl shadow-md text-lg transition inline-flex items-center gap-2">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span>產生兌獎 PDF</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 預覽控制列（產生後顯示） -->
+    <div id="preview-toolbar" class="hidden mt-8 bg-amber-100 border-2 border-amber-500 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h3 class="font-bold text-amber-950 text-base">✅ 兌獎表單已自動套印完成（下方為實際列印預覽）</h3>
+        <p class="text-xs text-amber-900 mt-0.5">提醒：存成 PDF 列印出紙本後，請於<strong>各頁指定簽名處親筆簽名</strong>再寄回或掃描回傳！</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="document.getElementById('sign-reminder-modal').classList.remove('hidden')"
+          class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-4 rounded-xl shadow text-sm">
+          查看需簽名位置
+        </button>
+        <button type="button" onclick="triggerPrintDialog()"
+          class="bg-[#FF6200] hover:bg-[#D95300] text-white font-bold py-2.5 px-6 rounded-xl shadow text-sm">
+          開啟儲存 PDF / 列印視窗
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- 全螢幕圖片放大檢視燈箱 Modal -->
+  <div id="img-lightbox-modal" onclick="closeImageLightbox()" class="no-print hidden fixed inset-0 bg-black/80 z-50 flex flex-col items-center justify-center p-4 cursor-zoom-out">
+    <div class="relative max-w-5xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
+      <button type="button" onclick="closeImageLightbox()"
+        class="self-end mb-2 bg-white/95 hover:bg-white text-gray-900 font-bold px-4 py-1.5 rounded-full shadow-lg text-sm flex items-center gap-1">
+        <span>✕ 關閉放大檢視</span>
+      </button>
+      <img id="lightbox-img" src="" alt="放大檢視示意圖" class="max-h-[82vh] max-w-full object-contain rounded-xl shadow-2xl bg-white" />
+      <p id="lightbox-caption" class="mt-3 text-white text-sm font-bold text-center bg-black/50 px-4 py-1.5 rounded-full"></p>
+    </div>
+  </div>
+
+  <!-- 匯出前「各頁面需簽名處」提示視窗 Modal -->
+  <div id="sign-reminder-modal" class="no-print hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border-t-4 border-amber-500">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center font-bold text-xl">✍️</div>
+        <div>
+          <h3 class="text-lg font-bold text-gray-900">匯出前重要提醒：各頁面需親筆簽名處</h3>
+          <p class="text-xs text-gray-500">存成 PDF 印出紙本後，請務必於下列位置親筆簽名</p>
+        </div>
+      </div>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4 space-y-2.5 text-sm text-gray-800">
+        <div class="flex items-start gap-2">
+          <span class="bg-[#FF6200] text-white text-xs font-bold px-2 py-0.5 rounded shrink-0 mt-0.5">第 1 頁</span>
+          <div><strong>必要檢附-附件1（領獎須知）</strong>：上方「加碼) 中獎者 <span class="underline text-red-600 font-bold">＿＿＿＿＿＿</span> (簽名)」處。</div>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="bg-[#FF6200] text-white text-xs font-bold px-2 py-0.5 rounded shrink-0 mt-0.5">第 2 頁</span>
+          <div><strong>必要檢附-附件2（個資同意書）</strong>：最下方「立書同意人(簽名)：<span class="underline text-red-600 font-bold">＿＿＿＿＿＿</span>」處。</div>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="bg-[#FF6200] text-white text-xs font-bold px-2 py-0.5 rounded shrink-0 mt-0.5">第 4 頁</span>
+          <div><strong>必要檢附-附件4（領據第1頁）</strong>：聯絡地址下方「簽名：<span class="underline text-red-600 font-bold">＿＿＿＿＿＿</span>」處。</div>
+        </div>
+        <div id="modal-minor-sign-item" class="hidden flex items-start gap-2 pt-2 border-t border-amber-300">
+          <span class="bg-amber-600 text-white text-xs font-bold px-2 py-0.5 rounded shrink-0 mt-0.5">第 6 頁</span>
+          <div><strong>法定代理人/監護人同意書</strong>：下方「法定代理人：<span class="underline text-red-600 font-bold">＿＿＿＿＿＿</span> (簽名)」處（並請一併檢附戶口名簿或戶籍謄本影本）。</div>
+        </div>
+      </div>
+
+      <div class="text-xs text-gray-600 space-y-1.5 leading-relaxed mb-5">
+        <p>• 請在即將開啟的列印視窗中，將目的地選擇為「<strong>另存為 PDF</strong>」（勾選「背景圖形」）後印出紙本。</p>
+        <p>• 親筆簽名完成後，可親送、郵寄至花蓮購物節通訊處，或掃描成完整 PDF Email 至 <code class="bg-gray-100 px-1 rounded">hlgo2022888@gmail.com</code>。</p>
+      </div>
+
+      <button type="button" onclick="confirmAndPrint()"
+        class="w-full bg-[#FF6200] hover:bg-[#D95300] text-white font-bold py-3.5 rounded-xl shadow text-base">
+        我知道了，立即儲存 / 列印 PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 正式公文列印與預覽區（原版底圖 ＋ 百分比絕對座標套印） ==================== -->
+  <div id="print-area" class="hidden pb-12">
+
+    <!-- 【第 1 頁：必要檢附-附件1（領獎須知）】 -->
+    <div class="a4-page" id="doc-page-1">
+      <img src="cashreward_page1.jpg" class="a4-bg-img" alt="必要檢附-附件1底圖" />
+      <!-- 第 ___ 加碼) -->
+      <div class="overlay-text overlay-center doc-period" style="top: 8.8%; left: 33.4%; width: 10.4%; height: 2.8%; font-size: 18.5px;"></div>
+    </div>
+
+    <!-- 【第 2 頁：必要檢附-附件2（個資同意書）】 -->
+    <div class="a4-page" id="doc-page-2">
+      <img src="cashreward_page2.jpg" class="a4-bg-img" alt="必要檢附-附件2底圖" />
+      <!-- 中華民國 115 年 MM 月 DD 日 -->
+      <div class="overlay-text overlay-center doc-today-mm" style="top: 87.2%; left: 73.4%; width: 4.8%; height: 3.0%; font-size: 19px;"></div>
+      <div class="overlay-text overlay-center doc-today-dd" style="top: 87.2%; left: 80.4%; width: 3.6%; height: 3.0%; font-size: 19px;"></div>
+    </div>
+
+    <!-- 【第 3 頁：必要檢附-附件3（購買證明憑證）】 -->
+    <div class="a4-page" id="doc-page-3">
+      <img src="cashreward_page3.jpg" class="a4-bg-img" alt="必要檢附-附件3底圖" />
+      <!-- 【全民登錄加碼獎】 _______ 加碼獎 -->
+      <div class="overlay-text overlay-center doc-period" style="top: 10.1%; left: 40.0%; width: 22.8%; height: 3.4%; font-size: 21px;"></div>
+      <!-- 加碼之 _____ 獎 -->
+      <div class="overlay-text overlay-center doc-prize-short" style="top: 16.6%; left: 17.8%; width: 14.2%; height: 3.4%; font-size: 21px;"></div>
+      <!-- 中獎編號 -->
+      <div class="overlay-text overlay-center doc-serial-no" style="top: 23.2%; left: 21.8%; width: 22.5%; height: 3.3%; font-size: 19px; font-family: monospace;"></div>
+      <!-- 中獎者姓名 -->
+      <div class="overlay-text overlay-center doc-winner-name" style="top: 23.2%; left: 63.2%; width: 27.3%; height: 3.3%; font-size: 21px;"></div>
+      <!-- 購買證明憑證檢附欄 圖片框 -->
+      <div id="slot-voucher" class="overlay-img-slot" style="top: 34.8%; left: 7.2%; width: 85.2%; height: 54.3%;"></div>
+    </div>
+
+    <!-- 【第 4 頁：必要檢附-附件4（領據第1頁）】 -->
+    <div class="a4-page" id="doc-page-4">
+      <img src="cashreward_page4.jpg" class="a4-bg-img" alt="必要檢附-附件4領據第1頁底圖" />
+      <!-- 「全民登錄加碼獎」_______ 加碼獎 -->
+      <div class="overlay-text overlay-center doc-period" style="top: 11.5%; left: 69.0%; width: 17.7%; height: 2.7%; font-size: 19.5px;"></div>
+      <!-- 獎金計新臺幣 _______ 元整 -->
+      <div class="overlay-text overlay-center doc-amount-chinese" style="top: 15.8%; left: 24.5%; width: 15.1%; height: 2.7%; font-size: 20px;"></div>
+
+      <!-- 中獎者姓名 -->
+      <div class="overlay-text overlay-left doc-winner-name" style="top: 40.2%; left: 23.0%; width: 24.7%; height: 2.9%; font-size: 20px;"></div>
+      <!-- 身分證統一編號 -->
+      <div class="overlay-text overlay-left doc-full-id" style="top: 40.2%; left: 69.3%; width: 24.2%; height: 2.8%; font-size: 19px; font-family: monospace;"></div>
+
+      <!-- 出生年月日(民國)： 年 / 月 / 日 -->
+      <div class="overlay-text overlay-center doc-birth-y" style="top: 44.8%; left: 30.3%; width: 10.6%; height: 2.7%; font-size: 19.5px;"></div>
+      <div class="overlay-text overlay-center doc-birth-m" style="top: 44.8%; left: 43.6%; width: 10.8%; height: 2.7%; font-size: 19.5px;"></div>
+      <div class="overlay-text overlay-center doc-birth-d" style="top: 44.8%; left: 57.1%; width: 10.6%; height: 2.7%; font-size: 19.5px;"></div>
+
+      <!-- 手機號碼 -->
+      <div class="overlay-text overlay-left doc-phone" style="top: 49.3%; left: 20.4%; width: 30.1%; height: 2.8%; font-size: 19.5px; font-family: monospace;"></div>
+      <!-- 戶籍地址 -->
+      <div class="overlay-text overlay-left doc-reg-address" style="top: 53.8%; left: 20.4%; width: 72.0%; height: 2.8%; font-size: 17.5px;"></div>
+
+      <!-- 聯絡地址：☐ 同上，☐ 其他 _______ -->
+      <div id="doc-addr-same-chk" class="overlay-text no-border overlay-center" style="top: 60.2%; left: 20.5%; width: 2.4%; height: 2.1%; font-size: 17px;"></div>
+      <div id="doc-addr-other-chk" class="overlay-text no-border overlay-center" style="top: 60.2%; left: 31.8%; width: 2.4%; height: 2.1%; font-size: 17px;"></div>
+      <div id="doc-addr-other-text" class="overlay-text overlay-left" style="top: 59.7%; left: 40.5%; width: 52.0%; height: 2.8%; font-size: 17px;"></div>
+
+      <!-- 中獎者身分證正面 圖片框 -->
+      <div id="slot-idFront" class="overlay-img-slot" style="top: 72.3%; left: 7.4%; width: 42.5%; height: 14.6%;"></div>
+      <!-- 中獎者身分證反面 圖片框 -->
+      <div id="slot-idBack" class="overlay-img-slot" style="top: 72.3%; left: 50.7%; width: 42.5%; height: 14.6%;"></div>
+
+      <!-- 中華民國 115 年 MM 月 DD 日 -->
+      <div class="overlay-text overlay-center doc-today-mm" style="top: 87.8%; left: 48.6%; width: 9.1%; height: 2.7%; font-size: 19.5px;"></div>
+      <div class="overlay-text overlay-center doc-today-dd" style="top: 87.8%; left: 61.3%; width: 9.1%; height: 2.7%; font-size: 19.5px;"></div>
+    </div>
+
+    <!-- 【第 5 頁：必要檢附-附件4（領據第2頁－獎金匯款帳戶）】 -->
+    <div class="a4-page" id="doc-page-5">
+      <img src="cashreward_page5.jpg" class="a4-bg-img" alt="必要檢附-附件4領據第2頁底圖" />
+      <!-- 中獎者姓名（置中放大至 20px） -->
+      <div class="overlay-text overlay-center doc-winner-name" style="top: 12.2%; left: 23.0%; width: 27.2%; height: 2.9%; font-size: 20px;"></div>
+      <!-- 獎金計新臺幣 _______ 元整（置中放大至 20px） -->
+      <div class="overlay-text overlay-center doc-amount-chinese" style="top: 12.2%; left: 65.3%; width: 17.7%; height: 2.9%; font-size: 20px;"></div>
+
+      <!-- 匯款金融機構及分行名稱*（下移並水平垂直雙向置中，20px） -->
+      <div class="overlay-text table-cell overlay-center doc-bank-name" style="top: 27.1%; left: 7.1%; width: 43.8%; height: 5.2%; font-size: 20px;"></div>
+      <!-- 金融機構總行與分行代碼*（下移並水平垂直雙向置中，20px） -->
+      <div class="overlay-text table-cell overlay-center doc-bank-code" style="top: 27.1%; left: 51.0%; width: 43.8%; height: 5.2%; font-size: 20px; font-family: monospace;"></div>
+      <!-- 戶名(須與存摺姓名一致)（下移並水平垂直雙向置中，20px） -->
+      <div class="overlay-text table-cell overlay-center doc-account-name" style="top: 35.3%; left: 7.1%; width: 43.8%; height: 4.9%; font-size: 20px;"></div>
+      <!-- 匯款帳號（下移並水平垂直雙向置中，20px） -->
+      <div class="overlay-text table-cell overlay-center doc-account-no" style="top: 35.3%; left: 51.0%; width: 43.8%; height: 4.9%; font-size: 20px; font-family: monospace;"></div>
+
+      <!-- 匯款帳戶存摺封面影本 圖片框 -->
+      <div id="slot-bankbook" class="overlay-img-slot" style="top: 41.9%; left: 7.3%; width: 87.2%; height: 33.0%;"></div>
+    </div>
+
+    <!-- 【第 6 頁：法定代理人/監護人同意書（僅未滿 18 歲產出）】 -->
+    <div class="a4-page hidden hidden-print" id="doc-page-6">
+      <img src="cashreward_page8.jpg" class="a4-bg-img" alt="法定代理人監護人同意書底圖" />
+      <!-- 本人 [法代姓名] -->
+      <div class="overlay-text overlay-center doc-guardian-name" style="top: 12.3%; left: 12.7%; width: 25.7%; height: 2.5%; font-size: 16px;"></div>
+      <!-- 為未滿十八歲之中獎者 [中獎者姓名] -->
+      <div class="overlay-text overlay-center doc-winner-name" style="top: 12.3%; left: 66.0%; width: 27.3%; height: 2.5%; font-size: 16px;"></div>
+
+      <!-- 之法定代理人/監護人 (民國 年 / 月 / 日出生) -->
+      <div class="overlay-text overlay-center doc-guardian-by" style="top: 16.6%; left: 38.2%; width: 8.0%; height: 2.4%; font-size: 15.5px;"></div>
+      <div class="overlay-text overlay-center doc-guardian-bm" style="top: 16.6%; left: 48.7%; width: 9.0%; height: 2.4%; font-size: 15.5px;"></div>
+      <div class="overlay-text overlay-center doc-guardian-bd" style="top: 16.6%; left: 60.3%; width: 11.2%; height: 2.4%; font-size: 15.5px;"></div>
+
+      <!-- 身分證字號 -->
+      <div class="overlay-text overlay-center doc-guardian-id" style="top: 21.0%; left: 20.4%; width: 23.9%; height: 2.4%; font-size: 16px; font-family: monospace;"></div>
+      <!-- 與中獎者之關係 -->
+      <div class="overlay-text overlay-center doc-guardian-rel" style="top: 21.0%; left: 67.8%; width: 20.8%; height: 2.4%; font-size: 16px;"></div>
+
+      <!-- 法定代理人身分證正面 圖片框 -->
+      <div id="slot-guardianFront" class="overlay-img-slot" style="top: 52.4%; left: 7.4%; width: 42.5%; height: 16.5%;"></div>
+      <!-- 法定代理人身分證反面 圖片框 -->
+      <div id="slot-guardianBack" class="overlay-img-slot" style="top: 52.4%; left: 50.7%; width: 42.5%; height: 16.5%;"></div>
+
+      <!-- 下方：與中獎者之關係 -->
+      <div class="overlay-text overlay-left doc-guardian-rel" style="top: 82.9%; left: 25.6%; width: 23.0%; height: 2.4%; font-size: 15.5px;"></div>
+      <!-- 下方：聯絡電話 -->
+      <div class="overlay-text overlay-left doc-guardian-phone" style="top: 86.9%; left: 19.2%; width: 29.0%; height: 2.3%; font-size: 15.5px; font-family: monospace;"></div>
+
+      <!-- 中華民國 115 年 MM 月 DD 日 -->
+      <div class="overlay-text overlay-center doc-today-mm" style="top: 90.9%; left: 49.4%; width: 6.8%; height: 2.6%; font-size: 16px;"></div>
+      <div class="overlay-text overlay-center doc-today-dd" style="top: 90.9%; left: 59.2%; width: 6.1%; height: 2.6%; font-size: 16px;"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 【系統設定區】請替換為您新部署的 Google Apps Script 網頁應用程式網址
+    // =========================================================================
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbywJOyJ92AcGNswnfT0Bss8Mlg_nIyz9TMCEJKShUt_7rNN95tvy-F11tzGfgvZxgpSZg/exec";
+
+    // 設定 PDF.js Worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // 全域狀態（僅存於記憶體，頁面重整即銷毀）
+    let matchedRecords = [];
+    let currentRecord = null;
+    let winnerBirthInfo = { rocYear: "", month: "", day: "", isMinor: false, age: 0 };
+    let uploadedImages = {
+      voucher: null,
+      bankbook: null,
+      idFront: null,
+      idBack: null,
+      guardianFront: null,
+      guardianBack: null
+    };
+
+    // 透過 JSONP 呼叫 Google Apps Script，完全避開跨域 CORS 與本機 file:// 限制
+    function callGasJsonp(baseUrl, params) {
+      return new Promise((resolve, reject) => {
+        const cbName = "gasCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error("GAS 連線逾時"));
+        }, 12000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          delete window[cbName];
+        }
+
+        window[cbName] = function(response) {
+          cleanup();
+          resolve(response);
+        };
+
+        const query = Object.keys(params)
+          .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
+          .join("&");
+        script.src = `${baseUrl}?${query}&callback=${cbName}`;
+        script.onerror = function() {
+          cleanup();
+          reject(new Error("Script 載入失敗"));
+        };
+        document.body.appendChild(script);
+      });
+    }
+
+    // 初始化出生年月日下拉選單（中獎者與法定代理人）
+    (function initDateSelectors() {
+      const today = new Date();
+      const currentRocYear = today.getFullYear() - 1911;
+
+      const buildOptions = (yearEl, monthEl, dayEl, defaultRocYear) => {
+        let yHtml = '<option value="">民國年</option>';
+        for (let y = currentRocYear; y >= 15; y--) {
+          yHtml += `<option value="${y}" ${y === defaultRocYear ? 'selected' : ''}>民國 ${y} 年 (${y + 1911})</option>`;
+        }
+        yearEl.innerHTML = yHtml;
+
+        let mHtml = '<option value="">月</option>';
+        for (let m = 1; m <= 12; m++) {
+          const mm = String(m).padStart(2, '0');
+          mHtml += `<option value="${mm}">${m} 月</option>`;
+        }
+        monthEl.innerHTML = mHtml;
+
+        let dHtml = '<option value="">日</option>';
+        for (let d = 1; d <= 31; d++) {
+          const dd = String(d).padStart(2, '0');
+          dHtml += `<option value="${dd}">${d} 日</option>`;
+        }
+        dayEl.innerHTML = dHtml;
+      };
+
+      buildOptions(
+        document.getElementById('birth-roc-year'),
+        document.getElementById('birth-month'),
+        document.getElementById('birth-day'),
+        null
+      );
+      buildOptions(
+        document.getElementById('guardian-roc-year'),
+        document.getElementById('guardian-month'),
+        document.getElementById('guardian-day'),
+        null
+      );
+
+      ['birth-roc-year', 'birth-month', 'birth-day'].forEach(id => {
+        document.getElementById(id).addEventListener('change', updateAgePreview);
+      });
+    })();
+
+    // 精確計算實歲是否滿 18 歲
+    function calculateAgeInfo(rocYearStr, monthStr, dayStr) {
+      const rocY = parseInt(rocYearStr, 10);
+      const m = parseInt(monthStr, 10);
+      const d = parseInt(dayStr, 10);
+      if (!rocY || !m || !d) return null;
+
+      const adYear = rocY + 1911;
+      const today = new Date();
+      let age = today.getFullYear() - adYear;
+      const mDiff = (today.getMonth() + 1) - m;
+      if (mDiff < 0 || (mDiff === 0 && today.getDate() < d)) {
+        age--;
+      }
+      return {
+        rocYear: String(rocY),
+        month: String(m).padStart(2, '0'),
+        day: String(d).padStart(2, '0'),
+        age: age,
+        isMinor: age < 18
+      };
+    }
+
+    function updateAgePreview() {
+      const info = calculateAgeInfo(
+        document.getElementById('birth-roc-year').value,
+        document.getElementById('birth-month').value,
+        document.getElementById('birth-day').value
+      );
+      const hint = document.getElementById('age-preview-hint');
+      if (!info) {
+        hint.textContent = "";
+        return;
+      }
+      if (info.isMinor) {
+        hint.className = "text-xs text-amber-700 font-bold mt-1.5";
+        hint.textContent = `※ 實歲 ${info.age} 歲（未滿 18 歲），進入後系統將自動展開「法定代理人／監護人同意書」填寫欄位。`;
+      } else {
+        hint.className = "text-xs text-emerald-700 font-bold mt-1.5";
+        hint.textContent = `✓ 實歲 ${info.age} 歲（已滿 18 歲成年人）。`;
+      }
+    }
+
+    // 視圖切換控制
+    function showView(viewId) {
+      ['view-step1', 'view-step2', 'view-pathA', 'view-pathB'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(viewId).classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      const s1 = document.getElementById('step-ind-1');
+      const s2 = document.getElementById('step-ind-2');
+      const s3 = document.getElementById('step-ind-3');
+      [s1, s2, s3].forEach(el => {
+        el.className = "flex items-center gap-2 text-gray-400";
+        el.querySelector('span:first-child').className = "w-6 h-6 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center";
+      });
+
+      const activeStep = viewId === 'view-step1' ? s1 : (viewId === 'view-step2' ? s2 : s3);
+      activeStep.className = "flex items-center gap-2 font-bold text-[#FF6200]";
+      activeStep.querySelector('span:first-child').className = "w-6 h-6 rounded-full bg-[#FF6200] text-white flex items-center justify-center";
+    }
+
+    // Step 1：手機號碼、末五碼與生日檢核
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const phone = document.getElementById('input-phone').value.trim();
+      const idLast5 = document.getElementById('input-id-last5').value.trim().toUpperCase();
+      const ageInfo = calculateAgeInfo(
+        document.getElementById('birth-roc-year').value,
+        document.getElementById('birth-month').value,
+        document.getElementById('birth-day').value
+      );
+      const errBox = document.getElementById('auth-error-box');
+      const btn = document.getElementById('btn-verify');
+
+      errBox.classList.add('hidden');
+
+      if (!/^09\d{8}$/.test(phone)) {
+        errBox.textContent = "手機號碼格式錯誤，請輸入 09 開頭的 10 碼半形數字。";
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (idLast5.length !== 5) {
+        errBox.textContent = "請輸入正確的 5 碼身分證字號末五碼。";
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!ageInfo || ageInfo.age < 0) {
+        errBox.textContent = "請選擇正確的出生年月日。";
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      winnerBirthInfo = ageInfo;
+      btn.disabled = true;
+      btn.innerHTML = '<span>驗證中，請稍候...</span>';
+
+      try {
+        const data = await callGasJsonp(GAS_API_URL, { phone: phone, idLast5: idLast5 });
+
+        if (data && data.status === "success" && data.records && data.records.length > 0) {
+          matchedRecords = data.records;
+          initStep2();
+        } else {
+          errBox.textContent = (data && data.message) || "查無符合的中獎資料或末五碼錯誤，無法進入系統。";
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.innerHTML = "<strong>連線失敗：</strong>請確認 Google Apps Script 已部署為「網頁應用程式」且存取權限設為「<strong>所有人</strong>」（並請更新 GAS 程式碼為支援 JSONP 版本）。";
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>驗證並進入兌獎系統</span><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>';
+      }
+    });
+
+    // 初始化 Step 2 資料顯示
+    function initStep2() {
+      const selectorWrap = document.getElementById('multi-record-selector');
+      const selectEl = document.getElementById('select-record-index');
+
+      if (matchedRecords.length > 1) {
+        selectEl.innerHTML = matchedRecords.map((rec, idx) =>
+          `<option value="${idx}">${rec.period} 加碼獎 － ${rec.prize}（序號：${rec.serialNo}）</option>`
+        ).join('');
+        selectorWrap.classList.remove('hidden');
+      } else {
+        selectorWrap.classList.add('hidden');
+      }
+
+      // 設定今日民國日期顯示
+      const today = new Date();
+      const rocY = today.getFullYear() - 1911;
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      document.getElementById('disp-today-roc').value = `中華民國 ${rocY} 年 ${mm} 月 ${dd} 日`;
+
+      loadRecordToUI(0);
+      showView('view-step2');
+    }
+
+    function onSelectRecordChange() {
+      const idx = parseInt(document.getElementById('select-record-index').value, 10);
+      loadRecordToUI(idx);
+    }
+
+    // 獎項金額對照
+    function getPrizeInfo(prizeStr) {
+      if (prizeStr.includes("首") || prizeStr.includes("頭")) {
+        return { short: "首", full: "首獎", chinese: "參萬", num: "NT$30,000元（依法代扣10%稅金$3,000，實領$27,000）" };
+      }
+      if (prizeStr.includes("貳") || prizeStr.includes("二")) {
+        return { short: "貳", full: "貳獎", chinese: "貳萬", num: "NT$20,000元（免扣繳）" };
+      }
+      if (prizeStr.includes("參") || prizeStr.includes("三")) {
+        return { short: "參", full: "參獎", chinese: "壹萬", num: "NT$10,000元（免扣繳）" };
+      }
+      return { short: prizeStr.replace("獎", ""), full: prizeStr, chinese: "", num: "" };
+    }
+
+    function loadRecordToUI(index) {
+      currentRecord = matchedRecords[index];
+      const prizeInfo = getPrizeInfo(currentRecord.prize);
+
+      document.getElementById('disp-period').textContent = `${currentRecord.period} 加碼獎`;
+      document.getElementById('disp-prize').textContent = `${prizeInfo.full} － ${prizeInfo.num}`;
+      document.getElementById('disp-serial-no').textContent = currentRecord.serialNo;
+      document.getElementById('disp-winner-name').textContent = currentRecord.winnerName;
+      document.getElementById('disp-phone').textContent = currentRecord.phone;
+      document.getElementById('disp-birth-roc').textContent = `民國 ${winnerBirthInfo.rocYear} 年 ${winnerBirthInfo.month} 月 ${winnerBirthInfo.day} 日（${winnerBirthInfo.age}歲）`;
+      document.getElementById('disp-reg-method').textContent = currentRecord.regMethod || "發票/收據登錄";
+      document.getElementById('disp-voucher-info').textContent = currentRecord.voucherInfo || "-";
+      document.getElementById('disp-purchase-date').textContent = currentRecord.purchaseDate || "-";
+
+      // 自動帶入存摺戶名為中獎者姓名
+      document.getElementById('input-account-name').value = currentRecord.winnerName;
+
+      // 年齡狀態標籤與動態區塊控制
+      const badge = document.getElementById('badge-age-status');
+      if (winnerBirthInfo.isMinor) {
+        badge.textContent = "未滿 18 歲中獎者－須檢附法定代理人同意書";
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-amber-600 text-white";
+        document.getElementById('pathA-minor-guide').classList.remove('hidden');
+        document.getElementById('minor-guardian-section').classList.remove('hidden');
+      } else {
+        badge.textContent = "已滿 18 歲成年人";
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-[#FF6200] text-white";
+        document.getElementById('pathA-minor-guide').classList.add('hidden');
+        document.getElementById('minor-guardian-section').classList.add('hidden');
+      }
+
+      // 更新路徑 A 與路徑 B 提示
+      document.querySelectorAll('.pathA-reg-method').forEach(el => el.textContent = currentRecord.regMethod || "發票登錄");
+      document.querySelectorAll('.pathA-voucher, .pathB-voucher').forEach(el => el.textContent = currentRecord.voucherInfo || "");
+      document.querySelectorAll('.pathA-date').forEach(el => el.textContent = currentRecord.purchaseDate || "");
+
+      // 依據後端登錄方式自動切換路徑 A 的示意圖頁籤，並標示「您的方式」
+      const regMethodStr = (currentRecord.regMethod || "").trim();
+      let matchedTabKey = 'other';
+      if (regMethodStr.includes("雲端")) {
+        matchedTabKey = 'cloud';
+      } else if (regMethodStr.includes("紙本")) {
+        matchedTabKey = 'paper';
+      }
+      ['cloud', 'paper', 'other'].forEach(k => {
+        const badgeEl = document.getElementById(`tab-badge-${k}`);
+        if (badgeEl) {
+          if (k === matchedTabKey) badgeEl.classList.remove('hidden');
+          else badgeEl.classList.add('hidden');
+        }
+      });
+      switchGuideTab(matchedTabKey);
+    }
+
+    // 路徑 A：三種憑證示意圖頁籤資料與切換函式
+    const GUIDE_TAB_DATA = {
+      cloud: {
+        src: "guide_cloud_invoice.jpg",
+        caption: "雲端發票：請於財政部「統一發票兌獎 APP」截圖完整發票明細（須包含發票號碼、消費日期、合計金額）"
+      },
+      paper: {
+        src: "guide_paper_invoice.jpg",
+        caption: "紙本發票：請清晰拍攝電子發票證明聯或傳統長條發票（須完整拍到發票號碼、消費日期與總金額）"
+      },
+      other: {
+        src: "guide_other_receipt.jpg",
+        caption: "其他憑證：請檢附店家開立之取餐單/號碼單等憑證，或當時登錄時上傳之「消費者＋商品＋店鋪」證明照片"
+      }
+    };
+
+    function switchGuideTab(tabKey) {
+      const info = GUIDE_TAB_DATA[tabKey] || GUIDE_TAB_DATA.cloud;
+      const imgEl = document.getElementById('active-guide-img');
+      const capEl = document.getElementById('active-guide-caption');
+      if (imgEl) imgEl.src = info.src;
+      if (capEl) capEl.textContent = info.caption;
+
+      ['cloud', 'paper', 'other'].forEach(k => {
+        const btn = document.getElementById(`tab-btn-${k}`);
+        if (!btn) return;
+        if (k === tabKey) {
+          btn.className = "guide-tab-btn px-3 py-2.5 rounded-xl text-sm font-bold border-2 transition flex items-center justify-center gap-1.5 bg-[#FF6200] text-white border-[#FF6200] shadow-sm";
+        } else {
+          btn.className = "guide-tab-btn px-3 py-2.5 rounded-xl text-sm font-bold border-2 transition flex items-center justify-center gap-1.5 bg-white text-gray-600 border-gray-200 hover:border-[#FF6200]/50 hover:text-[#FF6200]";
+        }
+      });
+    }
+
+    // 全螢幕圖片放大檢視燈箱控制
+    function openImageLightbox(src, caption) {
+      const modal = document.getElementById('img-lightbox-modal');
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-caption').textContent = caption || "";
+      modal.classList.remove('hidden');
+    }
+
+    function closeImageLightbox() {
+      document.getElementById('img-lightbox-modal').classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeImageLightbox();
+    });
+
+    function toggleSameAddress() {
+      const chk = document.getElementById('chk-same-address');
+      const regInput = document.getElementById('input-reg-address');
+      const contactInput = document.getElementById('input-contact-address');
+      if (chk.checked) {
+        contactInput.value = regInput.value.trim();
+        contactInput.readOnly = true;
+        contactInput.classList.add('bg-gray-100');
+      } else {
+        contactInput.readOnly = false;
+        contactInput.classList.remove('bg-gray-100');
+      }
+    }
+
+    function syncContactAddressIfChecked() {
+      if (document.getElementById('chk-same-address').checked) {
+        document.getElementById('input-contact-address').value = document.getElementById('input-reg-address').value.trim();
+      }
+    }
+
+    function goToPathA() {
+      showView('view-pathA');
+    }
+
+    function goToPathB() {
+      showView('view-pathB');
+    }
+
+    function resetToStep1() {
+      matchedRecords = [];
+      currentRecord = null;
+      document.getElementById('print-area').classList.add('hidden');
+      document.getElementById('preview-toolbar').classList.add('hidden');
+      showView('view-step1');
+    }
+
+    // 處理圖片或 PDF 檔案上傳（純前端轉換為 DataURL，不上傳至任何伺服器）
+    async function handleFileUpload(inputEl, slotKey) {
+      const file = inputEl.files[0];
+      const statusEl = document.getElementById(`status-${slotKey}`);
+      if (!file) return;
+
+      statusEl.classList.remove('hidden', 'text-red-600');
+      statusEl.classList.add('text-amber-600');
+      statusEl.textContent = "正在轉換檔案並最佳化解析度，請稍候...";
+
+      try {
+        if (file.type === "application/pdf") {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const page = await pdf.getPage(1);
+          const viewport = page.getViewport({ scale: 2.0 });
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+
+          await page.render({ canvasContext: context, viewport: viewport }).promise;
+          uploadedImages[slotKey] = canvas.toDataURL('image/jpeg', 0.92);
+        } else if (file.type.startsWith("image/")) {
+          const reader = new FileReader();
+          uploadedImages[slotKey] = await new Promise((resolve, reject) => {
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+        } else {
+          throw new Error("不支援的檔案格式，請上傳 JPG、PNG 或 PDF。");
+        }
+
+        statusEl.classList.remove('text-amber-600');
+        statusEl.classList.add('text-emerald-700');
+        statusEl.textContent = `✓ 已載入：${file.name}`;
+      } catch (err) {
+        uploadedImages[slotKey] = null;
+        statusEl.classList.remove('text-amber-600', 'text-emerald-700');
+        statusEl.classList.add('text-red-600');
+        statusEl.textContent = `✕ 讀取失敗：${err.message}`;
+      }
+    }
+
+    // 產生正式兌獎 PDF
+    function generateOfficialPDF() {
+      if (!uploadedImages.voucher) {
+        alert("請上傳「1. 購買證明憑證（發票截圖或收據照片）」！");
+        return;
+      }
+      if (!uploadedImages.bankbook) {
+        alert("請上傳「2. 匯款帳戶存摺封面影本」！");
+        return;
+      }
+      if (!uploadedImages.idFront || !uploadedImages.idBack) {
+        alert("請完整上傳「3. 中獎者身分證正面與反面影本」！");
+        return;
+      }
+
+      const fullId = document.getElementById('input-full-id').value.trim().toUpperCase();
+      const regAddr = document.getElementById('input-reg-address').value.trim();
+      const contactAddr = document.getElementById('input-contact-address').value.trim();
+      const isSameAddr = document.getElementById('chk-same-address').checked || (contactAddr === regAddr);
+
+      if (!fullId) {
+        alert("請填寫「身分證統一編號（或護照/居留證號）」！");
+        document.getElementById('input-full-id').focus();
+        return;
+      }
+      if (!regAddr) {
+        alert("請填寫「戶籍地址」！");
+        document.getElementById('input-reg-address').focus();
+        return;
+      }
+      if (!contactAddr) {
+        alert("請填寫「聯絡地址」（或勾選同戶籍地址）！");
+        document.getElementById('input-contact-address').focus();
+        return;
+      }
+
+      const bankName = document.getElementById('input-bank-name').value.trim();
+      const bankCode = document.getElementById('input-bank-code').value.trim();
+      const accountName = document.getElementById('input-account-name').value.trim();
+      const accountNo = document.getElementById('input-account-no').value.trim();
+
+      if (!bankName || !bankCode || !accountName || !accountNo) {
+        alert("請完整填寫「獎勵金撥款帳戶資訊」四個必填欄位！");
+        return;
+      }
+
+      let guardianData = null;
+      if (winnerBirthInfo.isMinor) {
+        const gName = document.getElementById('input-guardian-name').value.trim();
+        const gId = document.getElementById('input-guardian-id').value.trim().toUpperCase();
+        const gYear = document.getElementById('guardian-roc-year').value;
+        const gMonth = document.getElementById('guardian-month').value;
+        const gDay = document.getElementById('guardian-day').value;
+        const gRel = document.getElementById('input-guardian-rel').value.trim();
+        const gPhone = document.getElementById('input-guardian-phone').value.trim();
+
+        if (!gName || !gId || !gYear || !gMonth || !gDay || !gRel || !gPhone) {
+          alert("中獎者未滿 18 歲，請完整填寫「四、法定代理人／監護人同意書」所有欄位！");
+          return;
+        }
+        if (!uploadedImages.guardianFront || !uploadedImages.guardianBack) {
+          alert("中獎者未滿 18 歲，請完整上傳「法定代理人身分證正面與反面影本」！");
+          return;
+        }
+        guardianData = { gName, gId, gYear, gMonth, gDay, gRel, gPhone };
+      }
+
+      populateOfficialDocument({
+        fullId,
+        regAddr,
+        contactAddr,
+        isSameAddr,
+        bankName,
+        bankCode,
+        accountName,
+        accountNo,
+        guardianData
+      });
+
+      document.getElementById('print-area').classList.remove('hidden');
+      document.getElementById('preview-toolbar').classList.remove('hidden');
+
+      // 控制簽名提醒視窗中的第 6 頁提示顯示
+      if (winnerBirthInfo.isMinor) {
+        document.getElementById('modal-minor-sign-item').classList.remove('hidden');
+      } else {
+        document.getElementById('modal-minor-sign-item').classList.add('hidden');
+      }
+
+      document.getElementById('sign-reminder-modal').classList.remove('hidden');
+    }
+
+    function populateOfficialDocument(formData) {
+      const prizeInfo = getPrizeInfo(currentRecord.prize);
+      const today = new Date();
+      const todayMM = String(today.getMonth() + 1).padStart(2, '0');
+      const todayDD = String(today.getDate()).padStart(2, '0');
+
+      document.querySelectorAll('.doc-period').forEach(el => el.textContent = currentRecord.period);
+      document.querySelectorAll('.doc-prize-short').forEach(el => el.textContent = prizeInfo.short);
+      document.querySelectorAll('.doc-amount-chinese').forEach(el => el.textContent = prizeInfo.chinese);
+      document.querySelectorAll('.doc-serial-no').forEach(el => el.textContent = currentRecord.serialNo);
+      document.querySelectorAll('.doc-winner-name').forEach(el => el.textContent = currentRecord.winnerName);
+      document.querySelectorAll('.doc-full-id').forEach(el => el.textContent = formData.fullId);
+      document.querySelectorAll('.doc-phone').forEach(el => el.textContent = currentRecord.phone);
+      document.querySelectorAll('.doc-reg-address').forEach(el => el.textContent = formData.regAddr);
+
+      document.querySelectorAll('.doc-birth-y').forEach(el => el.textContent = winnerBirthInfo.rocYear);
+      document.querySelectorAll('.doc-birth-m').forEach(el => el.textContent = winnerBirthInfo.month);
+      document.querySelectorAll('.doc-birth-d').forEach(el => el.textContent = winnerBirthInfo.day);
+
+      document.querySelectorAll('.doc-today-mm').forEach(el => el.textContent = todayMM);
+      document.querySelectorAll('.doc-today-dd').forEach(el => el.textContent = todayDD);
+
+      // 第 4 頁聯絡地址打勾（✓）
+      if (formData.isSameAddr) {
+        document.getElementById('doc-addr-same-chk').textContent = "✓";
+        document.getElementById('doc-addr-other-chk').textContent = "";
+        document.getElementById('doc-addr-other-text').textContent = "";
+      } else {
+        document.getElementById('doc-addr-same-chk').textContent = "";
+        document.getElementById('doc-addr-other-chk').textContent = "✓";
+        document.getElementById('doc-addr-other-text').textContent = formData.contactAddr;
+      }
+
+      document.querySelectorAll('.doc-bank-name').forEach(el => el.textContent = formData.bankName);
+      document.querySelectorAll('.doc-bank-code').forEach(el => el.textContent = formData.bankCode);
+      document.querySelectorAll('.doc-account-name').forEach(el => el.textContent = formData.accountName);
+      document.querySelectorAll('.doc-account-no').forEach(el => el.textContent = formData.accountNo);
+
+      // 嵌入圖片並加上白底覆蓋提示文字
+      renderImageToSlot('slot-voucher', uploadedImages.voucher);
+      renderImageToSlot('slot-idFront', uploadedImages.idFront);
+      renderImageToSlot('slot-idBack', uploadedImages.idBack);
+      renderImageToSlot('slot-bankbook', uploadedImages.bankbook);
+
+      // 控制第 6 頁（法定代理人同意書）
+      const page6 = document.getElementById('doc-page-6');
+      if (winnerBirthInfo.isMinor && formData.guardianData) {
+        page6.classList.remove('hidden', 'hidden-print');
+        document.querySelectorAll('.doc-guardian-name').forEach(el => el.textContent = formData.guardianData.gName);
+        document.querySelectorAll('.doc-guardian-by').forEach(el => el.textContent = formData.guardianData.gYear);
+        document.querySelectorAll('.doc-guardian-bm').forEach(el => el.textContent = formData.guardianData.gMonth);
+        document.querySelectorAll('.doc-guardian-bd').forEach(el => el.textContent = formData.guardianData.gDay);
+        document.querySelectorAll('.doc-guardian-id').forEach(el => el.textContent = formData.guardianData.gId);
+        document.querySelectorAll('.doc-guardian-rel').forEach(el => el.textContent = formData.guardianData.gRel);
+        document.querySelectorAll('.doc-guardian-phone').forEach(el => el.textContent = formData.guardianData.gPhone);
+        renderImageToSlot('slot-guardianFront', uploadedImages.guardianFront);
+        renderImageToSlot('slot-guardianBack', uploadedImages.guardianBack);
+      } else {
+        page6.classList.add('hidden', 'hidden-print');
+      }
+    }
+
+    function renderImageToSlot(slotId, imgDataUrl) {
+      const slot = document.getElementById(slotId);
+      if (slot && imgDataUrl) {
+        slot.classList.add('has-image');
+        slot.innerHTML = `<img src="${imgDataUrl}" alt="檢附證明文件" />`;
+      }
+    }
+
+    function confirmAndPrint() {
+      document.getElementById('sign-reminder-modal').classList.add('hidden');
+      triggerPrintDialog();
+    }
+
+    function triggerPrintDialog() {
+      setTimeout(() => {
+        window.print();
+      }, 200);
+    }
+  </script>
+</body>
+</html>
